@@ -39,7 +39,9 @@ function App() {
   const [activePage, setActivePage] = useState('Dashboard')
   const [showForm, setShowForm] = useState(false)
   const [experiments, setExperiments] = useState(initialExperiments)
+  const [editingExperiment, setEditingExperiment] = useState(null)
 
+  // Dashboard statistics
   const totalExperiments = experiments.length
 
   const inProgressCount = experiments.filter(
@@ -59,31 +61,75 @@ function App() {
       ? 0
       : Math.round((completedCount / totalExperiments) * 100)
 
+  // Register or update experiment
   const handleExperimentSubmit = (e) => {
     e.preventDefault()
 
     const formData = new FormData(e.target)
 
-    const newExperiment = {
-      id: Date.now(),
+    const experimentData = {
       name: formData.get('name'),
       robotType: formData.get('robotType'),
       algorithm: formData.get('algorithm'),
       description: formData.get('description'),
       parameters: formData.get('parameters'),
-      status: 'In Progress',
-      date: new Date().toLocaleDateString('sv-SE').replaceAll('-', '.'),
     }
 
-    setExperiments((prevExperiments) => [
-      newExperiment,
-      ...prevExperiments,
-    ])
+    if (editingExperiment) {
+      setExperiments((prevExperiments) =>
+        prevExperiments.map((experiment) =>
+          experiment.id === editingExperiment.id
+            ? { ...experiment, ...experimentData }
+            : experiment
+        )
+      )
+    } else {
+      const newExperiment = {
+        id: Date.now(),
+        ...experimentData,
+        status: 'In Progress',
+        date: new Date()
+          .toLocaleDateString('sv-SE')
+          .replaceAll('-', '.'),
+      }
+
+      setExperiments((prevExperiments) => [
+        newExperiment,
+        ...prevExperiments,
+      ])
+    }
 
     e.target.reset()
+    setEditingExperiment(null)
     setShowForm(false)
   }
 
+  // Delete experiment
+  const handleDeleteExperiment = (id) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this experiment?'
+    )
+
+    if (!confirmed) return
+
+    setExperiments((prevExperiments) =>
+      prevExperiments.filter((experiment) => experiment.id !== id)
+    )
+  }
+
+  // Edit experiment
+  const handleEditExperiment = (experiment) => {
+    setEditingExperiment(experiment)
+    setShowForm(true)
+  }
+
+  // Close form
+  const handleCloseForm = () => {
+    setShowForm(false)
+    setEditingExperiment(null)
+  }
+
+  // Shared experiment table
   const renderExperimentTable = () => (
     <div className="table-wrapper">
       <table>
@@ -94,12 +140,14 @@ function App() {
             <th>Algorithm</th>
             <th>Status</th>
             <th>Date</th>
+            <th>Actions</th>
           </tr>
         </thead>
+
         <tbody>
           {experiments.length === 0 ? (
             <tr>
-              <td colSpan="5">No experiments registered yet.</td>
+              <td colSpan="6">No experiments registered yet.</td>
             </tr>
           ) : (
             experiments.map((experiment) => (
@@ -107,6 +155,7 @@ function App() {
                 <td>{experiment.name}</td>
                 <td>{experiment.robotType}</td>
                 <td>{experiment.algorithm}</td>
+
                 <td>
                   <span
                     className={`badge ${
@@ -120,7 +169,28 @@ function App() {
                     {experiment.status}
                   </span>
                 </td>
+
                 <td>{experiment.date}</td>
+
+                <td>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => handleEditExperiment(experiment)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() =>
+                      handleDeleteExperiment(experiment.id)
+                    }
+                  >
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))
           )}
@@ -131,34 +201,55 @@ function App() {
 
   return (
     <div className="app">
+
+      {/* New / Edit Experiment Form */}
       {showForm && (
         <div className="form-overlay">
           <div className="experiment-form">
+
             <div className="panel-heading">
               <div>
-                <h2>New Experiment</h2>
-                <p>Register a new robotics experiment.</p>
+                <h2>
+                  {editingExperiment
+                    ? 'Edit Experiment'
+                    : 'New Experiment'}
+                </h2>
+
+                <p>
+                  {editingExperiment
+                    ? 'Update your experiment information.'
+                    : 'Register a new robotics experiment.'}
+                </p>
               </div>
+
               <button
                 className="secondary-button"
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={handleCloseForm}
               >
                 Close
               </button>
             </div>
 
-            <form onSubmit={handleExperimentSubmit}>
+            <form
+              key={editingExperiment?.id ?? 'new'}
+              onSubmit={handleExperimentSubmit}
+            >
               <label>Experiment Name</label>
               <input
                 type="text"
                 name="name"
                 placeholder="Enter experiment name"
+                defaultValue={editingExperiment?.name ?? ''}
                 required
               />
 
               <label>Robot Type</label>
-              <select name="robotType" required>
+              <select
+                name="robotType"
+                defaultValue={editingExperiment?.robotType ?? ''}
+                required
+              >
                 <option value="">Select robot type</option>
                 <option value="Humanoid">Humanoid</option>
                 <option value="Robot Arm">Robot Arm</option>
@@ -171,6 +262,7 @@ function App() {
                 type="text"
                 name="algorithm"
                 placeholder="e.g. Reinforcement Learning"
+                defaultValue={editingExperiment?.algorithm ?? ''}
                 required
               />
 
@@ -179,6 +271,7 @@ function App() {
                 name="description"
                 placeholder="Describe your experiment..."
                 rows="4"
+                defaultValue={editingExperiment?.description ?? ''}
               />
 
               <label>Parameters</label>
@@ -186,17 +279,22 @@ function App() {
                 name="parameters"
                 placeholder="Enter experiment parameters..."
                 rows="3"
+                defaultValue={editingExperiment?.parameters ?? ''}
               />
 
               <button type="submit" className="primary-button">
-                Register Experiment
+                {editingExperiment
+                  ? 'Save Changes'
+                  : 'Register Experiment'}
               </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Sidebar */}
       <aside className="sidebar">
+
         <div className="brand">
           <div className="brand-icon">R</div>
           <span>RobotLab</span>
@@ -238,6 +336,7 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="menu-label">ACCOUNT</div>
+
           <a
             className={`nav-item ${
               activePage === 'Settings' ? 'active' : ''
@@ -256,27 +355,36 @@ function App() {
             </div>
           </div>
         </div>
+
       </aside>
 
+      {/* Main Content */}
       <main className="main-content">
+
         <header className="topbar">
           <div>
             <span className="breadcrumb">Workspace /</span>
             <strong>{activePage}</strong>
           </div>
+
           <div className="topbar-right">
             <span className="status-dot"></span>
             System Online
           </div>
         </header>
 
+        {/* Dashboard */}
         {activePage === 'Dashboard' && (
           <section className="dashboard" id="dashboard">
+
             <div className="page-heading">
               <div>
                 <h1>Dashboard</h1>
-                <p>Manage and monitor your robotics experiments.</p>
+                <p>
+                  Manage and monitor your robotics experiments.
+                </p>
               </div>
+
               <button
                 className="primary-button"
                 onClick={() => setShowForm(true)}
@@ -286,6 +394,7 @@ function App() {
             </div>
 
             <div className="stats-grid">
+
               <div className="stat-card">
                 <span>Total Experiments</span>
                 <h2>{totalExperiments}</h2>
@@ -309,14 +418,19 @@ function App() {
                 <h2>{failedCount}</h2>
                 <small>Experiments with errors</small>
               </div>
+
             </div>
 
             <section className="panel">
+
               <div className="panel-heading">
                 <div>
                   <h2>Recent Experiments</h2>
-                  <p>Overview of your latest experiment activities.</p>
+                  <p>
+                    Overview of your latest experiment activities.
+                  </p>
                 </div>
+
                 <button
                   className="secondary-button"
                   onClick={() => setActivePage('Experiments')}
@@ -326,9 +440,11 @@ function App() {
               </div>
 
               {renderExperimentTable()}
+
             </section>
 
             <section className="panel">
+
               <div className="panel-heading">
                 <div>
                   <h2>Experiment Overview</h2>
@@ -337,6 +453,7 @@ function App() {
               </div>
 
               <div className="overview-content">
+
                 <div>
                   <strong>
                     {completedCount} / {totalExperiments}
@@ -354,18 +471,24 @@ function App() {
                 <span className="completion-rate">
                   {completionRate}% completion rate
                 </span>
+
               </div>
+
             </section>
+
           </section>
         )}
 
+        {/* Experiments */}
         {activePage === 'Experiments' && (
           <section className="dashboard" id="experiments">
+
             <div className="page-heading">
               <div>
                 <h1>Experiments</h1>
                 <p>Manage your robotics experiments.</p>
               </div>
+
               <button
                 className="primary-button"
                 onClick={() => setShowForm(true)}
@@ -375,20 +498,27 @@ function App() {
             </div>
 
             <section className="panel">
+
               <div className="panel-heading">
                 <div>
                   <h2>Experiment Management</h2>
-                  <p>View and manage registered experiments.</p>
+                  <p>
+                    View and manage registered experiments.
+                  </p>
                 </div>
               </div>
 
               {renderExperimentTable()}
+
             </section>
+
           </section>
         )}
 
+        {/* Results */}
         {activePage === 'Results' && (
           <section className="dashboard" id="results">
+
             <div className="page-heading">
               <div>
                 <h1>Results</h1>
@@ -398,13 +528,18 @@ function App() {
 
             <section className="panel">
               <h2>Experiment Results</h2>
-              <p>Experiment result analysis will be available here.</p>
+              <p>
+                Experiment result analysis will be available here.
+              </p>
             </section>
+
           </section>
         )}
 
+        {/* Settings */}
         {activePage === 'Settings' && (
           <section className="dashboard" id="settings">
+
             <div className="page-heading">
               <div>
                 <h1>Settings</h1>
@@ -414,10 +549,14 @@ function App() {
 
             <section className="panel">
               <h2>Account Settings</h2>
-              <p>Account settings will be available here.</p>
+              <p>
+                Account settings will be available here.
+              </p>
             </section>
+
           </section>
         )}
+
       </main>
     </div>
   )
