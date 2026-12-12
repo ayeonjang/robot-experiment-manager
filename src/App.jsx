@@ -302,6 +302,31 @@ function App() {
     }
   }
 
+  // Update experiment status in Cloud Firestore.
+  const handleStatusChange = async (id, nextStatus) => {
+    if (!user) return
+
+    setDataError('')
+
+    try {
+      const experimentRef = doc(db, 'users', user.uid, 'experiments', id)
+      await updateDoc(experimentRef, { status: nextStatus })
+
+      setExperiments((prevExperiments) =>
+        prevExperiments.map((experiment) =>
+          experiment.id === id
+            ? { ...experiment, status: nextStatus }
+            : experiment
+        )
+      )
+    } catch (error) {
+      console.error('Failed to update experiment status:', error)
+      setDataError(
+        '실험 상태를 변경하지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.'
+      )
+    }
+  }
+
   // Edit experiment
   const handleEditExperiment = (experiment) => {
     setEditingExperiment(experiment)
@@ -346,17 +371,39 @@ function App() {
                 <td>{experiment.algorithm}</td>
 
                 <td>
-                  <span
-                    className={`badge ${
-                      experiment.status === 'Completed'
-                        ? 'completed'
-                        : experiment.status === 'Failed'
-                          ? 'failed'
-                          : 'progress'
-                    }`}
-                  >
-                    {experiment.status}
-                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span
+                      className={`badge ${
+                        experiment.status === 'Completed'
+                          ? 'completed'
+                          : experiment.status === 'Failed'
+                            ? 'failed'
+                            : 'progress'
+                      }`}
+                    >
+                      {experiment.status}
+                    </span>
+                    <select
+                      aria-label={`${experiment.name} status`}
+                      value={experiment.status || 'In Progress'}
+                      onChange={(event) =>
+                        handleStatusChange(experiment.id, event.target.value)
+                      }
+                      style={{
+                        maxWidth: '140px',
+                        padding: '6px 8px',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '6px',
+                        background: '#ffffff',
+                        color: '#334155',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <option value="In Progress">In Progress</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Failed">Failed</option>
+                    </select>
+                  </div>
                 </td>
 
                 <td>{experiment.date}</td>
