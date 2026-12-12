@@ -59,6 +59,8 @@ function App() {
   const [experimentsLoading, setExperimentsLoading] = useState(true)
   const [experimentSaving, setExperimentSaving] = useState(false)
   const [dataError, setDataError] = useState('')
+  const [resultSearch, setResultSearch] = useState('')
+  const [resultStatus, setResultStatus] = useState('All')
 
   // Firebase Authentication
   const [user, setUser] = useState(null)
@@ -212,6 +214,43 @@ function App() {
       ? 0
       : Math.round((completedCount / totalExperiments) * 100)
 
+  // Results page summaries and filters.
+  const experimentsWithAccuracy = experiments.filter(
+    (experiment) =>
+      typeof experiment.accuracy === 'number' &&
+      Number.isFinite(experiment.accuracy)
+  )
+  const averageAccuracy =
+    experimentsWithAccuracy.length === 0
+      ? null
+      : experimentsWithAccuracy.reduce(
+          (sum, experiment) => sum + experiment.accuracy,
+          0
+        ) / experimentsWithAccuracy.length
+
+  const experimentsWithExecutionTime = experiments.filter(
+    (experiment) =>
+      typeof experiment.executionTime === 'number' &&
+      Number.isFinite(experiment.executionTime)
+  )
+  const averageExecutionTime =
+    experimentsWithExecutionTime.length === 0
+      ? null
+      : experimentsWithExecutionTime.reduce(
+          (sum, experiment) => sum + experiment.executionTime,
+          0
+        ) / experimentsWithExecutionTime.length
+
+  const filteredResultExperiments = experiments.filter((experiment) => {
+    const searchText = `${experiment.name || ''} ${experiment.robotType || ''} ${
+      experiment.algorithm || ''
+    }`.toLowerCase()
+    const matchesSearch = searchText.includes(resultSearch.toLowerCase())
+    const matchesStatus =
+      resultStatus === 'All' || experiment.status === resultStatus
+    return matchesSearch && matchesStatus
+  })
+
   // Register or update an experiment in Cloud Firestore.
   const handleExperimentSubmit = async (e) => {
     e.preventDefault()
@@ -228,6 +267,15 @@ function App() {
       algorithm: formData.get('algorithm').trim(),
       description: formData.get('description').trim(),
       parameters: formData.get('parameters').trim(),
+      accuracy:
+        formData.get('accuracy') === ''
+          ? null
+          : Number(formData.get('accuracy')),
+      executionTime:
+        formData.get('executionTime') === ''
+          ? null
+          : Number(formData.get('executionTime')),
+      resultNotes: formData.get('resultNotes').trim(),
     }
 
     try {
@@ -709,6 +757,35 @@ function App() {
                 defaultValue={editingExperiment?.parameters ?? ''}
               />
 
+              <label>Accuracy (%)</label>
+              <input
+                type="number"
+                name="accuracy"
+                placeholder="e.g. 95.5"
+                min="0"
+                max="100"
+                step="0.01"
+                defaultValue={editingExperiment?.accuracy ?? ''}
+              />
+
+              <label>Execution Time (seconds)</label>
+              <input
+                type="number"
+                name="executionTime"
+                placeholder="e.g. 12.5"
+                min="0"
+                step="0.01"
+                defaultValue={editingExperiment?.executionTime ?? ''}
+              />
+
+              <label>Result Notes</label>
+              <textarea
+                name="resultNotes"
+                placeholder="Record observations, issues, or conclusions..."
+                rows="3"
+                defaultValue={editingExperiment?.resultNotes ?? ''}
+              />
+
               <button
                 type="submit"
                 className="primary-button"
@@ -985,14 +1062,153 @@ function App() {
             <div className="page-heading">
               <div>
                 <h1>Results</h1>
-                <p>Review your experiment results.</p>
+                <p>Analyze the performance of your robotics experiments.</p>
+              </div>
+
+              <button
+                className="primary-button"
+                onClick={() => setActivePage('Experiments')}
+              >
+                Manage Experiments
+              </button>
+            </div>
+
+            <div className="stats-grid">
+              <div className="stat-card">
+                <span>Experiments with Results</span>
+                <h2>{experimentsWithAccuracy.length}</h2>
+                <small>Experiments with recorded accuracy</small>
+              </div>
+
+              <div className="stat-card">
+                <span>Average Accuracy</span>
+                <h2>
+                  {averageAccuracy === null
+                    ? '—'
+                    : `${averageAccuracy.toFixed(2)}%`}
+                </h2>
+                <small>Based on recorded accuracy values</small>
+              </div>
+
+              <div className="stat-card">
+                <span>Average Execution Time</span>
+                <h2>
+                  {averageExecutionTime === null
+                    ? '—'
+                    : `${averageExecutionTime.toFixed(2)}s`}
+                </h2>
+                <small>Based on recorded execution times</small>
+              </div>
+
+              <div className="stat-card">
+                <span>Completed Experiments</span>
+                <h2>{completedCount}</h2>
+                <small>Experiments marked as completed</small>
               </div>
             </div>
 
             <section className="panel">
-              <h2>Experiment Results</h2>
-              <p>
-                Experiment result analysis will be available here.
+              <div className="panel-heading">
+                <div>
+                  <h2>Experiment Results</h2>
+                  <p>Search and review saved experiment metrics.</p>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginBottom: '20px',
+                }}
+              >
+                <input
+                  type="search"
+                  value={resultSearch}
+                  onChange={(event) => setResultSearch(event.target.value)}
+                  placeholder="Search experiment, robot, or algorithm"
+                  aria-label="Search experiment results"
+                  style={{
+                    flex: '1 1 240px',
+                    minWidth: 0,
+                    padding: '10px 12px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                  }}
+                />
+
+                <select
+                  value={resultStatus}
+                  onChange={(event) => setResultStatus(event.target.value)}
+                  aria-label="Filter results by status"
+                  style={{
+                    flex: '0 1 180px',
+                    padding: '10px 12px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    background: '#ffffff',
+                  }}
+                >
+                  <option value="All">All statuses</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Failed">Failed</option>
+                </select>
+              </div>
+
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Experiment</th>
+                      <th>Robot Type</th>
+                      <th>Algorithm</th>
+                      <th>Status</th>
+                      <th>Accuracy</th>
+                      <th>Execution Time</th>
+                      <th>Result Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {experimentsLoading ? (
+                      <tr>
+                        <td colSpan="7">Loading results...</td>
+                      </tr>
+                    ) : filteredResultExperiments.length === 0 ? (
+                      <tr>
+                        <td colSpan="7">
+                          No matching experiment results found.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredResultExperiments.map((experiment) => (
+                        <tr key={experiment.id}>
+                          <td>{experiment.name}</td>
+                          <td>{experiment.robotType}</td>
+                          <td>{experiment.algorithm}</td>
+                          <td>{experiment.status}</td>
+                          <td>
+                            {typeof experiment.accuracy === 'number'
+                              ? `${experiment.accuracy.toFixed(2)}%`
+                              : '—'}
+                          </td>
+                          <td>
+                            {typeof experiment.executionTime === 'number'
+                              ? `${experiment.executionTime.toFixed(2)}s`
+                              : '—'}
+                          </td>
+                          <td>{experiment.resultNotes || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <p style={{ marginTop: '16px', color: '#64748b', fontSize: '13px' }}>
+                To add or update result metrics, open Experiments and select
+                Edit for the experiment you want to update.
               </p>
             </section>
 
