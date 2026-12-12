@@ -1,5 +1,12 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth'
+import { auth } from './firebase'
 import './App.css'
 
 const initialExperiments = [
@@ -40,6 +47,68 @@ function App() {
   const [showForm, setShowForm] = useState(false)
   const [experiments, setExperiments] = useState(initialExperiments)
   const [editingExperiment, setEditingExperiment] = useState(null)
+
+  // Firebase Authentication
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authSubmitting, setAuthSubmitting] = useState(false)
+  const [isRegister, setIsRegister] = useState(false)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser)
+      setAuthLoading(false)
+    })
+
+    return unsubscribe
+  }, [])
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault()
+    setAuthError('')
+    setAuthSubmitting(true)
+
+    const formData = new FormData(e.target)
+    const email = formData.get('email').trim()
+    const password = formData.get('password')
+
+    try {
+      if (isRegister) {
+        await createUserWithEmailAndPassword(auth, email, password)
+      } else {
+        await signInWithEmailAndPassword(auth, email, password)
+      }
+    } catch (error) {
+      const messages = {
+        'auth/email-already-in-use': '이미 사용 중인 이메일입니다.',
+        'auth/invalid-email': '이메일 형식이 올바르지 않습니다.',
+        'auth/weak-password': '비밀번호는 6자 이상으로 입력해 주세요.',
+        'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
+        'auth/user-not-found': '등록되지 않은 이메일입니다.',
+        'auth/wrong-password': '비밀번호가 올바르지 않습니다.',
+        'auth/network-request-failed': '네트워크 연결을 확인해 주세요.',
+      }
+
+      setAuthError(
+        messages[error.code] ||
+          '인증 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
+      )
+    } finally {
+      setAuthSubmitting(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth)
+      setActivePage('Dashboard')
+      setShowForm(false)
+      setEditingExperiment(null)
+    } catch (error) {
+      window.alert('로그아웃 중 오류가 발생했습니다.')
+    }
+  }
 
   // Dashboard statistics
   const totalExperiments = experiments.length
@@ -199,6 +268,197 @@ function App() {
     </div>
   )
 
+  if (authLoading) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#f5f7fb',
+          color: '#475569',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+        Loading...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          background: '#f5f7fb',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '420px',
+            padding: '36px',
+            background: '#ffffff',
+            border: '1px solid #e5eaf2',
+            borderRadius: '16px',
+            boxShadow: '0 12px 36px rgba(15, 23, 42, 0.08)',
+          }}
+        >
+          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                margin: '0 auto 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '12px',
+                background: '#2563eb',
+                color: '#ffffff',
+                fontSize: '24px',
+                fontWeight: 700,
+              }}
+            >
+              R
+            </div>
+            <h1 style={{ margin: '0 0 8px', color: '#172033' }}>
+              {isRegister ? 'Create your account' : 'Welcome to RobotLab'}
+            </h1>
+            <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>
+              {isRegister
+                ? 'Register to manage your robotics experiments.'
+                : 'Sign in to continue to your workspace.'}
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleAuthSubmit}
+            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
+            <label
+              htmlFor="auth-email"
+              style={{ color: '#334155', fontSize: '14px', fontWeight: 600 }}
+            >
+              Email
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              name="email"
+              placeholder="name@example.com"
+              autoComplete="email"
+              required
+              style={{
+                boxSizing: 'border-box',
+                width: '100%',
+                padding: '12px 14px',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontSize: '14px',
+              }}
+            />
+
+            <label
+              htmlFor="auth-password"
+              style={{ color: '#334155', fontSize: '14px', fontWeight: 600 }}
+            >
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              name="password"
+              placeholder="At least 6 characters"
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              minLength="6"
+              required
+              style={{
+                boxSizing: 'border-box',
+                width: '100%',
+                padding: '12px 14px',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontSize: '14px',
+              }}
+            />
+
+            {authError && (
+              <p
+                role="alert"
+                style={{
+                  margin: '2px 0',
+                  color: '#dc2626',
+                  fontSize: '13px',
+                }}
+              >
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              style={{
+                marginTop: '8px',
+                padding: '13px',
+                border: 0,
+                borderRadius: '8px',
+                background: authSubmitting ? '#93a9d5' : '#2563eb',
+                color: '#ffffff',
+                fontSize: '15px',
+                fontWeight: 700,
+                cursor: authSubmitting ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {authSubmitting
+                ? 'Please wait...'
+                : isRegister
+                  ? 'Create Account'
+                  : 'Sign In'}
+            </button>
+          </form>
+
+          <p
+            style={{
+              margin: '22px 0 0',
+              textAlign: 'center',
+              color: '#64748b',
+              fontSize: '14px',
+            }}
+          >
+            {isRegister
+              ? 'Already have an account? '
+              : "Don't have an account? "}
+            <button
+              type="button"
+              onClick={() => {
+                setIsRegister((previous) => !previous)
+                setAuthError('')
+              }}
+              style={{
+                padding: 0,
+                border: 0,
+                background: 'none',
+                color: '#2563eb',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {isRegister ? 'Sign In' : 'Create Account'}
+            </button>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="app">
 
@@ -349,10 +609,18 @@ function App() {
 
           <div className="profile">
             <div className="avatar">U</div>
-            <div>
-              <strong>Researcher</strong>
+            <div style={{ minWidth: 0 }}>
+              <strong>{user.email}</strong>
               <small>Research Member</small>
             </div>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleLogout}
+              style={{ marginLeft: 'auto' }}
+            >
+              Logout
+            </button>
           </div>
         </div>
 
