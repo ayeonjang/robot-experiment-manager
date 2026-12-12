@@ -6,7 +6,16 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth'
-import { auth } from './firebase'
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore'
+import { auth, db } from './firebase'
 import './App.css'
 
 const initialExperiments = [
@@ -45,8 +54,11 @@ const initialExperiments = [
 function App() {
   const [activePage, setActivePage] = useState('Dashboard')
   const [showForm, setShowForm] = useState(false)
-  const [experiments, setExperiments] = useState(initialExperiments)
+  const [experiments, setExperiments] = useState([])
   const [editingExperiment, setEditingExperiment] = useState(null)
+  const [experimentsLoading, setExperimentsLoading] = useState(true)
+  const [experimentSaving, setExperimentSaving] = useState(false)
+  const [dataError, setDataError] = useState('')
 
   // Firebase Authentication
   const [user, setUser] = useState(null)
@@ -59,10 +71,80 @@ function App() {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser)
       setAuthLoading(false)
+      setExperiments([])
+      setExperimentsLoading(Boolean(currentUser))
+      setDataError('')
     })
 
     return unsubscribe
   }, [])
+
+  // Load the signed-in user's experiments from Cloud Firestore.
+  useEffect(() => {
+    if (!user) {
+      setExperiments([])
+      setExperimentsLoading(false)
+      return
+    }
+
+    let isActive = true
+
+    const loadExperiments = async () => {
+      setExperimentsLoading(true)
+      setDataError('')
+
+      try {
+        const experimentsRef = collection(db, 'users', user.uid, 'experiments')
+        let snapshot = await getDocs(experimentsRef)
+
+        // Keep the original starter experience for a new user's first visit.
+        if (snapshot.empty) {
+          const batch = writeBatch(db)
+
+          initialExperiments.forEach((experiment) => {
+            const experimentRef = doc(experimentsRef, `sample-${experiment.id}`)
+            batch.set(experimentRef, {
+              name: experiment.name,
+              robotType: experiment.robotType,
+              algorithm: experiment.algorithm,
+              status: experiment.status,
+              date: experiment.date,
+              description: experiment.description,
+              parameters: experiment.parameters,
+            })
+          })
+
+          await batch.commit()
+          snapshot = await getDocs(experimentsRef)
+        }
+
+        if (isActive) {
+          const loadedExperiments = snapshot.docs.map((experimentDoc) => ({
+            id: experimentDoc.id,
+            ...experimentDoc.data(),
+          }))
+
+          loadedExperiments.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+          setExperiments(loadedExperiments)
+        }
+      } catch (error) {
+        console.error('Failed to load experiments:', error)
+        if (isActive) {
+          setDataError(
+            '실험 데이터를 불러오지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.'
+          )
+        }
+      } finally {
+        if (isActive) setExperimentsLoading(false)
+      }
+    }
+
+    loadExperiments()
+
+    return () => {
+      isActive = false
+    }
+  }, [user])
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault()
@@ -130,60 +212,94 @@ function App() {
       ? 0
       : Math.round((completedCount / totalExperiments) * 100)
 
-  // Register or update experiment
-  const handleExperimentSubmit = (e) => {
+  // Register or update an experiment in Cloud Firestore.
+  const handleExperimentSubmit = async (e) => {
     e.preventDefault()
+    if (!user) return
+
+    setExperimentSaving(true)
+    setDataError('')
 
     const formData = new FormData(e.target)
 
     const experimentData = {
-      name: formData.get('name'),
+      name: formData.get('name').trim(),
       robotType: formData.get('robotType'),
-      algorithm: formData.get('algorithm'),
-      description: formData.get('description'),
-      parameters: formData.get('parameters'),
+      algorithm: formData.get('algorithm').trim(),
+      description: formData.get('description').trim(),
+      parameters: formData.get('parameters').trim(),
     }
 
-    if (editingExperiment) {
-      setExperiments((prevExperiments) =>
-        prevExperiments.map((experiment) =>
-          experiment.id === editingExperiment.id
-            ? { ...experiment, ...experimentData }
-            : experiment
+    try {
+      const experimentsRef = collection(db, 'users', user.uid, 'experiments')
+
+      if (editingExperiment) {
+        const experimentRef = doc(
+          db,
+          'users',
+          user.uid,
+          'experiments',
+          editingExperiment.id
         )
-      )
-    } else {
-      const newExperiment = {
-        id: Date.now(),
-        ...experimentData,
-        status: 'In Progress',
-        date: new Date()
-          .toLocaleDateString('sv-SE')
-          .replaceAll('-', '.'),
+
+        await updateDoc(experimentRef, experimentData)
+
+        setExperiments((prevExperiments) =>
+          prevExperiments.map((experiment) =>
+            experiment.id === editingExperiment.id
+              ? { ...experiment, ...experimentData }
+              : experiment
+          )
+        )
+      } else {
+        const newExperiment = {
+          ...experimentData,
+          status: 'In Progress',
+          date: new Date().toLocaleDateString('sv-SE').replaceAll('-', '.'),
+        }
+
+        const documentRef = await addDoc(experimentsRef, newExperiment)
+
+        setExperiments((prevExperiments) => [
+          { id: documentRef.id, ...newExperiment },
+          ...prevExperiments,
+        ])
       }
 
-      setExperiments((prevExperiments) => [
-        newExperiment,
-        ...prevExperiments,
-      ])
+      e.target.reset()
+      setEditingExperiment(null)
+      setShowForm(false)
+    } catch (error) {
+      console.error('Failed to save experiment:', error)
+      setDataError(
+        '실험 정보를 저장하지 못했습니다. Firestore 보안 규칙을 확인해 주세요.'
+      )
+    } finally {
+      setExperimentSaving(false)
     }
-
-    e.target.reset()
-    setEditingExperiment(null)
-    setShowForm(false)
   }
 
-  // Delete experiment
-  const handleDeleteExperiment = (id) => {
+  // Delete an experiment from Cloud Firestore.
+  const handleDeleteExperiment = async (id) => {
     const confirmed = window.confirm(
       'Are you sure you want to delete this experiment?'
     )
 
-    if (!confirmed) return
+    if (!confirmed || !user) return
 
-    setExperiments((prevExperiments) =>
-      prevExperiments.filter((experiment) => experiment.id !== id)
-    )
+    setDataError('')
+
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'experiments', id))
+      setExperiments((prevExperiments) =>
+        prevExperiments.filter((experiment) => experiment.id !== id)
+      )
+    } catch (error) {
+      console.error('Failed to delete experiment:', error)
+      setDataError(
+        '실험 정보를 삭제하지 못했습니다. Firestore 보안 규칙을 확인해 주세요.'
+      )
+    }
   }
 
   // Edit experiment
@@ -214,7 +330,11 @@ function App() {
         </thead>
 
         <tbody>
-          {experiments.length === 0 ? (
+          {experimentsLoading ? (
+            <tr>
+              <td colSpan="6">Loading experiments...</td>
+            </tr>
+          ) : experiments.length === 0 ? (
             <tr>
               <td colSpan="6">No experiments registered yet.</td>
             </tr>
@@ -542,10 +662,16 @@ function App() {
                 defaultValue={editingExperiment?.parameters ?? ''}
               />
 
-              <button type="submit" className="primary-button">
-                {editingExperiment
-                  ? 'Save Changes'
-                  : 'Register Experiment'}
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={experimentSaving}
+              >
+                {experimentSaving
+                  ? 'Saving...'
+                  : editingExperiment
+                    ? 'Save Changes'
+                    : 'Register Experiment'}
               </button>
             </form>
           </div>
@@ -640,6 +766,28 @@ function App() {
             System Online
           </div>
         </header>
+
+        {dataError && (
+          <div
+            role="alert"
+            style={{
+              margin: '16px 24px 0',
+              padding: '12px 16px',
+              borderRadius: '8px',
+              background: '#fef2f2',
+              color: '#b91c1c',
+              fontSize: '14px',
+            }}
+          >
+            {dataError}
+          </div>
+        )}
+
+        {experimentsLoading && (
+          <div style={{ padding: '24px', color: '#64748b' }}>
+            Loading experiments...
+          </div>
+        )}
 
         {/* Dashboard */}
         {activePage === 'Dashboard' && (
