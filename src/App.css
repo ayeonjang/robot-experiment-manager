@@ -468,3 +468,27 @@ td:first-child {
   outline: 2px solid #93c5fd;
   border-color: #3b82f6;
 }
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 12px;
+  color: #e57373;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #e57373;
+  border-radius: 50%;
+  color: #e57373;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}

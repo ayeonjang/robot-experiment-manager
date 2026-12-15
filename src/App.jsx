@@ -59,6 +59,7 @@ function App() {
   const [experimentsLoading, setExperimentsLoading] = useState(true)
   const [experimentSaving, setExperimentSaving] = useState(false)
   const [dataError, setDataError] = useState('')
+  const [dataErrorField, setDataErrorField] = useState('')
   const [resultSearch, setResultSearch] = useState('')
   const [resultStatus, setResultStatus] = useState('All')
 
@@ -298,6 +299,7 @@ function App() {
 
     setExperimentSaving(true)
     setDataError('')
+    setDataErrorField('')
 
     const formData = new FormData(e.target)
 
@@ -316,6 +318,51 @@ function App() {
           ? null
           : Number(formData.get('executionTime')),
       resultNotes: formData.get('resultNotes').trim(),
+    }
+
+    // Validate experiment data before saving.
+    if (!experimentData.name) {
+      setDataErrorField('name')
+      setDataError('Experiment Name을 입력해 주세요.')
+      setExperimentSaving(false)
+      return
+    }
+
+    if (!experimentData.robotType) {
+    setDataErrorField('robotType')
+    setDataError('Robot Type을 선택해 주세요.')
+    setExperimentSaving(false)
+    return
+  }
+
+    if (!experimentData.algorithm) {
+      setDataErrorField('algorithm')
+      setDataError('Algorithm을 입력해 주세요.')
+      setExperimentSaving(false)
+      return
+    }
+
+    if (
+      experimentData.accuracy !== null &&
+      (!Number.isFinite(experimentData.accuracy) ||
+        experimentData.accuracy < 0 ||
+        experimentData.accuracy > 100)
+    ) {
+      setDataErrorField('accuracy')
+      setDataError('Accuracy는 0~100 사이의 숫자여야 합니다.')
+      setExperimentSaving(false)
+      return
+    }
+
+    if (
+      experimentData.executionTime !== null &&
+      (!Number.isFinite(experimentData.executionTime) ||
+        experimentData.executionTime < 0)
+    ) {
+      setDataErrorField('executionTime')
+      setDataError('Execution Time은 0 이상의 숫자여야 합니다.')
+      setExperimentSaving(false)
+      return
     }
 
     try {
@@ -759,6 +806,7 @@ function App() {
             <form
               key={editingExperiment?.id ?? 'new'}
               onSubmit={handleExperimentSubmit}
+              noValidate
             >
               <label>Experiment Name</label>
               <input
@@ -768,6 +816,12 @@ function App() {
                 defaultValue={editingExperiment?.name ?? ''}
                 required
               />
+              {dataErrorField === 'name' && (
+                <p role="alert" className="field-error">
+                  <span className="error-icon">!</span>
+                  {dataError}
+                </p>
+              )}
 
               <label>Robot Type</label>
               <select
@@ -781,6 +835,12 @@ function App() {
                 <option value="Mobile Robot">Mobile Robot</option>
                 <option value="Other">Other</option>
               </select>
+              {dataErrorField === 'robotType' && (
+                <p role="alert" className="field-error">
+                  <span className="error-icon">!</span>
+                  {dataError}
+                </p>
+              )}
 
               <label>Algorithm</label>
               <input
@@ -790,6 +850,9 @@ function App() {
                 defaultValue={editingExperiment?.algorithm ?? ''}
                 required
               />
+              {dataErrorField === 'algorithm' && (
+                <p role="alert" className="field-error">{dataError}</p>
+              )}
 
               <label>Description</label>
               <textarea
@@ -817,6 +880,9 @@ function App() {
                 step="0.01"
                 defaultValue={editingExperiment?.accuracy ?? ''}
               />
+              {dataErrorField === 'accuracy' && (
+                <p role="alert" className="field-error">{dataError}</p>
+              )}
 
               <label>Execution Time (seconds)</label>
               <input
@@ -827,6 +893,9 @@ function App() {
                 step="0.01"
                 defaultValue={editingExperiment?.executionTime ?? ''}
               />
+              {dataErrorField === 'executionTime' && (
+                <p role="alert" className="field-error">{dataError}</p>
+              )}
 
               <label>Result Notes</label>
               <textarea
@@ -969,22 +1038,6 @@ function App() {
             System Online
           </div>
         </header>
-
-        {dataError && (
-          <div
-            role="alert"
-            style={{
-              margin: '16px 24px 0',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              background: '#fef2f2',
-              color: '#b91c1c',
-              fontSize: '14px',
-            }}
-          >
-            {dataError}
-          </div>
-        )}
 
         {experimentsLoading && (
           <div style={{ padding: '24px', color: '#64748b' }}>
