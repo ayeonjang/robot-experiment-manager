@@ -900,21 +900,50 @@ function App() {
             <span>⚙</span> Settings
           </a>
 
-          <div className="profile">
-            <div className="avatar">U</div>
-            <div style={{ minWidth: 0 }}>
-              <strong>{user.email}</strong>
-              <small>Research Member</small>
+          
+          <div
+            className="profile"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'stretch',
+              gap: '12px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                minWidth: 0,
+              }}
+            >
+              <div className="avatar">U</div>
+
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <strong
+                  style={{
+                    display: 'block',
+                    overflowWrap: 'anywhere',
+                    fontSize: '14px',
+                  }}
+                >
+                  {user.email}
+                </strong>
+                <small>Research Member</small>
+              </div>
             </div>
+
             <button
               type="button"
               className="secondary-button"
               onClick={handleLogout}
-              style={{ marginLeft: 'auto' }}
+              style={{ alignSelf: 'flex-end' }}
             >
               Logout
             </button>
           </div>
+
         </div>
 
       </aside>
