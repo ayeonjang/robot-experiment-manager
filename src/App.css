@@ -492,3 +492,76 @@ td:first-child {
   font-weight: 700;
   flex-shrink: 0;
 }
+
+/* Toast Notification */
+.toast-notification {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  min-width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 20px;
+
+  background: #ffffff;
+  color: #1f2937;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+
+  font-size: 14px;
+  font-weight: 500;
+
+  animation: toast-enter 0.3s ease-out;
+}
+
+.toast-notification.success {
+  border-left: 4px solid #16a34a;
+}
+
+.toast-notification.error {
+  border-left: 4px solid #dc2626;
+}
+
+.toast-icon {
+  font-size: 20px;
+  font-weight: 700;
+  color: #16a34a;
+}
+
+.toast-notification.error .toast-icon {
+  color: #dc2626;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.toast-notification.closing {
+  animation: toast-exit 0.3s ease-in forwards;
+}
+
+@keyframes toast-exit {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -16px);
+  }
+}

@@ -60,6 +60,11 @@ function App() {
   const [experimentSaving, setExperimentSaving] = useState(false)
   const [dataError, setDataError] = useState('')
   const [dataErrorField, setDataErrorField] = useState('')
+  const [toast, setToast] = useState({
+  message: '',
+  type: 'success',
+  })
+  const [toastClosing, setToastClosing] = useState(false)
   const [resultSearch, setResultSearch] = useState('')
   const [resultStatus, setResultStatus] = useState('All')
 
@@ -87,6 +92,26 @@ function App() {
 
     return unsubscribe
   }, [])
+
+  useEffect(() => {
+    if (!toast.message) return
+
+    setToastClosing(false)
+
+    const hideTimer = setTimeout(() => {
+      setToastClosing(true)
+    }, 2700)
+
+    const removeTimer = setTimeout(() => {
+      setToast({ message: '', type: 'success' })
+      setToastClosing(false)
+    }, 3000)
+
+    return () => {
+      clearTimeout(hideTimer)
+      clearTimeout(removeTimer)
+    }
+  }, [toast.message])
 
   // Load the signed-in user's experiments from Cloud Firestore.
   useEffect(() => {
@@ -404,6 +429,13 @@ function App() {
         ])
       }
 
+      setToast({
+        message: editingExperiment
+          ? 'Experiment updated successfully!'
+          : 'Experiment saved successfully!',
+        type: 'success',
+      })
+
       e.target.reset()
       setEditingExperiment(null)
       setShowForm(false)
@@ -432,6 +464,10 @@ function App() {
       setExperiments((prevExperiments) =>
         prevExperiments.filter((experiment) => experiment.id !== id)
       )
+      setToast({
+        message: 'Experiment deleted successfully!',
+        type: 'success',
+      })
     } catch (error) {
       console.error('Failed to delete experiment:', error)
       setDataError(
@@ -457,6 +493,10 @@ function App() {
             : experiment
         )
       )
+      setToast({
+        message: 'Experiment status updated successfully!',
+        type: 'success',
+      })
     } catch (error) {
       console.error('Failed to update experiment status:', error)
       setDataError(
@@ -776,6 +816,19 @@ function App() {
 
   return (
     <div className="app">
+
+      {/* Toast Notification */}
+      {toast.message && (
+        <div
+          className={`toast-notification ${toast.type} ${toastClosing ? 'closing' : ''}`}
+          role="status"
+        >
+          <span className="toast-icon">
+            {toast.type === 'success' ? '✓' : '!'}
+          </span>
+          <span>{toast.message}</span>
+        </div>
+      )}
 
       {/* New / Edit Experiment Form */}
       {showForm && (
