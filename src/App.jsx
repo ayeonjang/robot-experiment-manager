@@ -429,13 +429,15 @@ function App() {
 
   // Shared experiment table
   const renderExperimentTable = (
-    displayedExperiments = experiments,
-    emptyMessage = 'No experiments registered yet.'
+  displayedExperiments = experiments,
+  emptyMessage = 'No experiments registered yet.',
+  showRowNumbers = false
   ) => (
     <div className="table-wrapper">
       <table>
         <thead>
           <tr>
+            {showRowNumbers && <th>No.</th>}
             <th>Experiment Name</th>
             <th>Robot Type</th>
             <th>Algorithm</th>
@@ -452,11 +454,16 @@ function App() {
             </tr>
           ) : displayedExperiments.length === 0 ? (
             <tr>
-              <td colSpan="6">{emptyMessage}</td>
+              <td colSpan={showRowNumbers ? 7 : 6}>{emptyMessage}</td>
             </tr>
           ) : (
-            displayedExperiments.map((experiment) => (
+            displayedExperiments.map((experiment, index) => (
               <tr key={experiment.id}>
+                {showRowNumbers && (
+                  <td>
+                    {(currentExperimentPage - 1) * experimentsPerPage + index + 1}
+                  </td>
+                )}
                 <td>{experiment.name}</td>
                 <td>{experiment.robotType}</td>
                 <td>{experiment.algorithm}</td>
@@ -1190,28 +1197,20 @@ function App() {
 
               {renderExperimentTable(
                 paginatedExperiments,
-                'No matching experiments found.'
+                'No matching experiments found.',
+                true
               )}
 
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
+                  justifyContent: 'flex-end',
                   flexWrap: 'wrap',
                   gap: '12px',
                   marginTop: '18px',
                 }}
               >
-                <span style={{ color: '#64748b', fontSize: '13px' }}>
-                  {sortedExperimentList.length === 0
-                    ? '0 experiments'
-                    : `${(currentExperimentPage - 1) * experimentsPerPage + 1}–${Math.min(
-                        currentExperimentPage * experimentsPerPage,
-                        sortedExperimentList.length
-                      )} of ${sortedExperimentList.length} experiments`}
-                </span>
-
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
