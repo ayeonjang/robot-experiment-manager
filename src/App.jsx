@@ -387,10 +387,13 @@ function App() {
           )
         )
       } else {
+
+        const now = new Date()
+
         const newExperiment = {
           ...experimentData,
           status: 'In Progress',
-          date: new Date().toLocaleDateString('sv-SE').replaceAll('-', '.'),
+          date: `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
         }
 
         const documentRef = await addDoc(experimentsRef, newExperiment)
@@ -489,7 +492,7 @@ function App() {
             <th>Robot Type</th>
             <th>Algorithm</th>
             <th>Status</th>
-            <th>Date</th>
+            <th>Date & Time</th>
             <th>Actions</th>
           </tr>
         </thead>
