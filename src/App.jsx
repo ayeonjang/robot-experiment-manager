@@ -16,7 +16,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
-import experimentRepository from './repositories/ExperimentRepository'
+
 import './App.css'
 
 const initialExperiments = [
@@ -114,7 +114,7 @@ function App() {
     }
   }, [toast.message])
 
-  // Load the signed-in user's experiments through Repository.
+  // Load the signed-in user's experiments from Cloud Firestore.
   useEffect(() => {
     if (!user) {
       setExperiments([])
@@ -129,39 +129,48 @@ function App() {
       setDataError('')
 
       try {
-        let loadedExperiments =
-          await experimentRepository.getAll(user.uid)
+        const experimentsRef = collection(db, 'users', user.uid, 'experiments')
+        let snapshot = await getDocs(experimentsRef)
 
-        // Add sample experiments for a new user.
-        if (loadedExperiments.length === 0) {
-          await experimentRepository.addInitialExperiments(
-            user.uid,
-            initialExperiments
-          )
+        // Keep the original starter experience for a new user's first visit.
+        if (snapshot.empty) {
+          const batch = writeBatch(db)
 
-          loadedExperiments =
-            await experimentRepository.getAll(user.uid)
+          initialExperiments.forEach((experiment) => {
+            const experimentRef = doc(experimentsRef, `sample-${experiment.id}`)
+            batch.set(experimentRef, {
+              name: experiment.name,
+              robotType: experiment.robotType,
+              algorithm: experiment.algorithm,
+              status: experiment.status,
+              date: experiment.date,
+              description: experiment.description,
+              parameters: experiment.parameters,
+            })
+          })
+
+          await batch.commit()
+          snapshot = await getDocs(experimentsRef)
         }
 
         if (isActive) {
-          loadedExperiments.sort((a, b) =>
-            (b.date || '').localeCompare(a.date || '')
-          )
+          const loadedExperiments = snapshot.docs.map((experimentDoc) => ({
+            id: experimentDoc.id,
+            ...experimentDoc.data(),
+          }))
 
+          loadedExperiments.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
           setExperiments(loadedExperiments)
         }
       } catch (error) {
         console.error('Failed to load experiments:', error)
-
         if (isActive) {
           setDataError(
             '실험 데이터를 불러오지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.'
           )
         }
       } finally {
-        if (isActive) {
-          setExperimentsLoading(false)
-        }
+        if (isActive) setExperimentsLoading(false)
       }
     }
 
