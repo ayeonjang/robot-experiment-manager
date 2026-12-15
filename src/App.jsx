@@ -62,6 +62,12 @@ function App() {
   const [resultSearch, setResultSearch] = useState('')
   const [resultStatus, setResultStatus] = useState('All')
 
+  // Experiments page search, sorting, and pagination.
+  const [experimentSearch, setExperimentSearch] = useState('')
+  const [experimentSort, setExperimentSort] = useState('date-desc')
+  const [experimentPage, setExperimentPage] = useState(1)
+  const [experimentsPerPage, setExperimentsPerPage] = useState(5)
+
   // Firebase Authentication
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -251,6 +257,40 @@ function App() {
     return matchesSearch && matchesStatus
   })
 
+  // Filter, sort, and paginate experiments without changing Dashboard or Results.
+  const filteredExperimentList = experiments.filter((experiment) => {
+    const searchText = `${experiment.name || ''} ${experiment.robotType || ''} ${
+      experiment.algorithm || ''
+    }`.toLowerCase()
+    return searchText.includes(experimentSearch.trim().toLowerCase())
+  })
+
+  const sortedExperimentList = [...filteredExperimentList].sort((a, b) => {
+    switch (experimentSort) {
+      case 'date-asc':
+        return (a.date || '').localeCompare(b.date || '')
+      case 'name-asc':
+        return (a.name || '').localeCompare(b.name || '')
+      case 'name-desc':
+        return (b.name || '').localeCompare(a.name || '')
+      case 'status-asc':
+        return (a.status || '').localeCompare(b.status || '')
+      case 'date-desc':
+      default:
+        return (b.date || '').localeCompare(a.date || '')
+    }
+  })
+
+  const totalExperimentPages = Math.max(
+    1,
+    Math.ceil(sortedExperimentList.length / experimentsPerPage)
+  )
+  const currentExperimentPage = Math.min(experimentPage, totalExperimentPages)
+  const paginatedExperiments = sortedExperimentList.slice(
+    (currentExperimentPage - 1) * experimentsPerPage,
+    currentExperimentPage * experimentsPerPage
+  )
+
   // Register or update an experiment in Cloud Firestore.
   const handleExperimentSubmit = async (e) => {
     e.preventDefault()
@@ -388,7 +428,10 @@ function App() {
   }
 
   // Shared experiment table
-  const renderExperimentTable = () => (
+  const renderExperimentTable = (
+    displayedExperiments = experiments,
+    emptyMessage = 'No experiments registered yet.'
+  ) => (
     <div className="table-wrapper">
       <table>
         <thead>
@@ -407,12 +450,12 @@ function App() {
             <tr>
               <td colSpan="6">Loading experiments...</td>
             </tr>
-          ) : experiments.length === 0 ? (
+          ) : displayedExperiments.length === 0 ? (
             <tr>
-              <td colSpan="6">No experiments registered yet.</td>
+              <td colSpan="6">{emptyMessage}</td>
             </tr>
           ) : (
-            experiments.map((experiment) => (
+            displayedExperiments.map((experiment) => (
               <tr key={experiment.id}>
                 <td>{experiment.name}</td>
                 <td>{experiment.robotType}</td>
@@ -1048,7 +1091,126 @@ function App() {
                 </div>
               </div>
 
-              {renderExperimentTable()}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginBottom: '20px',
+                }}
+              >
+                <input
+                  type="search"
+                  value={experimentSearch}
+                  onChange={(event) => {
+                    setExperimentSearch(event.target.value)
+                    setExperimentPage(1)
+                  }}
+                  placeholder="Search experiment, robot, or algorithm"
+                  aria-label="Search experiments"
+                  style={{
+                    flex: '1 1 260px',
+                    minWidth: 0,
+                    padding: '10px 12px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                  }}
+                />
+
+                <select
+                  value={experimentSort}
+                  onChange={(event) => {
+                    setExperimentSort(event.target.value)
+                    setExperimentPage(1)
+                  }}
+                  aria-label="Sort experiments"
+                  style={{
+                    flex: '0 1 190px',
+                    padding: '10px 12px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    background: '#ffffff',
+                  }}
+                >
+                  <option value="date-desc">Newest first</option>
+                  <option value="date-asc">Oldest first</option>
+                  <option value="name-asc">Name (A–Z)</option>
+                  <option value="name-desc">Name (Z–A)</option>
+                  <option value="status-asc">Status</option>
+                </select>
+
+                <select
+                  value={experimentsPerPage}
+                  onChange={(event) => {
+                    setExperimentsPerPage(Number(event.target.value))
+                    setExperimentPage(1)
+                  }}
+                  aria-label="Experiments per page"
+                  style={{
+                    flex: '0 1 140px',
+                    padding: '10px 12px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    background: '#ffffff',
+                  }}
+                >
+                  <option value={5}>5 per page</option>
+                  <option value={10}>10 per page</option>
+                </select>
+              </div>
+
+              {renderExperimentTable(
+                paginatedExperiments,
+                'No matching experiments found.'
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginTop: '18px',
+                }}
+              >
+                <span style={{ color: '#64748b', fontSize: '13px' }}>
+                  {sortedExperimentList.length === 0
+                    ? '0 experiments'
+                    : `${(currentExperimentPage - 1) * experimentsPerPage + 1}–${Math.min(
+                        currentExperimentPage * experimentsPerPage,
+                        sortedExperimentList.length
+                      )} of ${sortedExperimentList.length} experiments`}
+                </span>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={currentExperimentPage === 1}
+                    onClick={() =>
+                      setExperimentPage((page) => Math.max(1, page - 1))
+                    }
+                  >
+                    Previous
+                  </button>
+                  <span style={{ color: '#475569', fontSize: '13px' }}>
+                    Page {currentExperimentPage} of {totalExperimentPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={currentExperimentPage >= totalExperimentPages}
+                    onClick={() =>
+                      setExperimentPage((page) =>
+                        Math.min(totalExperimentPages, page + 1)
+                      )
+                    }
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
 
             </section>
 
