@@ -74,3 +74,33 @@ export const deleteExperiment = async (userId, experimentId) => {
 
   return true
 }
+
+
+// Create initial experiments only when the user has no experiments.
+export const seedInitialExperiments = async (userId, initialExperiments) => {
+  const experimentsRef = getExperimentsCollection(userId)
+
+  return await adminDb.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(experimentsRef)
+
+    if (!snapshot.empty) {
+      return false
+    }
+
+    initialExperiments.forEach((experiment) => {
+      const documentRef = experimentsRef.doc(`sample-${experiment.id}`)
+
+      transaction.set(documentRef, {
+        name: experiment.name,
+        robotType: experiment.robotType,
+        algorithm: experiment.algorithm,
+        status: experiment.status,
+        date: experiment.date,
+        description: experiment.description,
+        parameters: experiment.parameters,
+      })
+    })
+
+    return true
+  })
+}

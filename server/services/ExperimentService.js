@@ -5,6 +5,7 @@ import {
   createExperiment,
   updateExperiment,
   deleteExperiment,
+  seedInitialExperiments,
 } from '../repositories/ExperimentRepository.js'
 
 const validateExperiment = (data) => {
@@ -40,9 +41,46 @@ const validateExperiment = (data) => {
   }
 }
 
+
 export const listUserExperiments = async (userId) => {
+  const initialExperiments = [
+    {
+      id: 1,
+      name: 'Humanoid Walking Test',
+      robotType: 'Humanoid',
+      algorithm: 'Reinforcement Learning',
+      status: 'In Progress',
+      date: '2026.12.12',
+      description: '',
+      parameters: '',
+    },
+    {
+      id: 2,
+      name: 'Robot Arm Control',
+      robotType: 'Robot Arm',
+      algorithm: 'PID Control',
+      status: 'Completed',
+      date: '2026.12.11',
+      description: '',
+      parameters: '',
+    },
+    {
+      id: 3,
+      name: 'Object Recognition',
+      robotType: 'Mobile Robot',
+      algorithm: 'Computer Vision',
+      status: 'Failed',
+      date: '2026.12.10',
+      description: '',
+      parameters: '',
+    },
+  ]
+
+  await seedInitialExperiments(userId, initialExperiments)
+
   return await getExperiments(userId)
 }
+
 
 export const findUserExperiment = async (userId, experimentId) => {
   return await getExperiment(userId, experimentId)
