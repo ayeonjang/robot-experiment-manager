@@ -78,10 +78,15 @@ function App() {
   // Firebase Authentication
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [serverUser, setServerUser] = useState(null)
+  const [serverAuthLoading, setServerAuthLoading] = useState(false)
+  const [serverAuthError, setServerAuthError] = useState('')
   const [authSubmitting, setAuthSubmitting] = useState(false)
   const [isRegister, setIsRegister] = useState(false)
   const [authError, setAuthError] = useState('')
 
+  
+  // Firebase Authentication 상태 확인
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser)
@@ -93,6 +98,59 @@ function App() {
 
     return unsubscribe
   }, [])
+
+  // Express 서버에서 Firebase 인증 토큰 검증
+  useEffect(() => {
+    if (!user) {
+      setServerUser(null)
+      setServerAuthError('')
+      setServerAuthLoading(false)
+      return
+    }
+
+    let isActive = true
+
+    const verifyWithServer = async () => {
+      setServerAuthLoading(true)
+      setServerAuthError('')
+
+      try {
+        const idToken = await user.getIdToken()
+
+        const response = await fetch('/api/auth/me', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Server authentication failed.')
+        }
+
+        if (isActive) {
+          setServerUser(data.user)
+        }
+      } catch (error) {
+        if (isActive) {
+          setServerUser(null)
+          setServerAuthError(error.message)
+        }
+      } finally {
+        if (isActive) {
+          setServerAuthLoading(false)
+        }
+      }
+    }
+
+    verifyWithServer()
+
+    return () => {
+      isActive = false
+    }
+  }, [user])
 
   useEffect(() => {
     if (!toast.message) return
