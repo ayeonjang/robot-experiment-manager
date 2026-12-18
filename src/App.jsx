@@ -172,7 +172,8 @@ function App() {
     }
   }, [toast.message])
 
-  // Load the signed-in user's experiments from Cloud Firestore.
+  
+  // Load the signed-in user's experiments from Express API.
   useEffect(() => {
     if (!user) {
       setExperiments([])
@@ -187,44 +188,36 @@ function App() {
       setDataError('')
 
       try {
-        const experimentsRef = collection(db, 'users', user.uid, 'experiments')
-        let snapshot = await getDocs(experimentsRef)
+        const idToken = await user.getIdToken()
 
-        // Keep the original starter experience for a new user's first visit.
-        if (snapshot.empty) {
-          const batch = writeBatch(db)
+        const response = await fetch('/api/experiments', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+        })
 
-          initialExperiments.forEach((experiment) => {
-            const experimentRef = doc(experimentsRef, `sample-${experiment.id}`)
-            batch.set(experimentRef, {
-              name: experiment.name,
-              robotType: experiment.robotType,
-              algorithm: experiment.algorithm,
-              status: experiment.status,
-              date: experiment.date,
-              description: experiment.description,
-              parameters: experiment.parameters,
-            })
-          })
+        const data = await response.json()
 
-          await batch.commit()
-          snapshot = await getDocs(experimentsRef)
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load experiments.')
         }
 
         if (isActive) {
-          const loadedExperiments = snapshot.docs.map((experimentDoc) => ({
-            id: experimentDoc.id,
-            ...experimentDoc.data(),
-          }))
+          const loadedExperiments = data.experiments || []
 
-          loadedExperiments.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+          loadedExperiments.sort((a, b) =>
+            (b.date || '').localeCompare(a.date || '')
+          )
+
           setExperiments(loadedExperiments)
         }
       } catch (error) {
         console.error('Failed to load experiments:', error)
+
         if (isActive) {
           setDataError(
-            '실험 데이터를 불러오지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.'
+            '실험 데이터를 불러오지 못했습니다. 서버 연결과 로그인 상태를 확인해 주세요.'
           )
         }
       } finally {
@@ -238,6 +231,7 @@ function App() {
       isActive = false
     }
   }, [user])
+
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault()
