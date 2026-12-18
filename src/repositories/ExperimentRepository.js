@@ -15,6 +15,7 @@ import { db } from '../firebase'
 // Firestore experiment data operations are managed here.
 class ExperimentRepository {
   // Get the current user's experiments.
+   // Get the current user's experiments.
   async getAll(userId) {
     const experimentsRef = collection(
       db,
@@ -25,10 +26,36 @@ class ExperimentRepository {
 
     const snapshot = await getDocs(experimentsRef)
 
-    return snapshot.docs.map((experimentDoc) => ({
+    const experiments = snapshot.docs.map((experimentDoc) => ({
       id: experimentDoc.id,
       ...experimentDoc.data(),
     }))
+
+    // Sort experiments by date (newest first).
+    const getDateValue = (date) => {
+      if (!date) return 0
+
+      // Support Firestore Timestamp values.
+      if (typeof date.toDate === 'function') {
+        return date.toDate().getTime()
+      }
+
+      // Support date strings such as:
+      // 2026.12.11 09:00:00
+      // 2026-12-18 21:16:24
+      const normalizedDate = String(date).replace(
+        /^(\d{4})\.(\d{2})\.(\d{2})/,
+        '$1-$2-$3'
+      )
+
+      const timestamp = new Date(normalizedDate).getTime()
+
+      return Number.isNaN(timestamp) ? 0 : timestamp
+    }
+
+    return experiments.sort(
+      (a, b) => getDateValue(b.date) - getDateValue(a.date)
+    )
   }
 
   // Add initial sample experiments for a new user.
