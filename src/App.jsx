@@ -6,51 +6,9 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth'
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  updateDoc,
-  writeBatch,
-} from 'firebase/firestore'
-import { auth, db } from './firebase'
+import { auth } from './firebase'
 
 import './App.css'
-
-const initialExperiments = [
-  {
-    id: 1,
-    name: 'Humanoid Walking Test',
-    robotType: 'Humanoid',
-    algorithm: 'Reinforcement Learning',
-    status: 'In Progress',
-    date: '2026.12.12',
-    description: '',
-    parameters: '',
-  },
-  {
-    id: 2,
-    name: 'Robot Arm Control',
-    robotType: 'Robot Arm',
-    algorithm: 'PID Control',
-    status: 'Completed',
-    date: '2026.12.11',
-    description: '',
-    parameters: '',
-  },
-  {
-    id: 3,
-    name: 'Object Recognition',
-    robotType: 'Mobile Robot',
-    algorithm: 'Computer Vision',
-    status: 'Failed',
-    date: '2026.12.10',
-    description: '',
-    parameters: '',
-  },
-]
 
 function App() {
   const [activePage, setActivePage] = useState('Dashboard')
