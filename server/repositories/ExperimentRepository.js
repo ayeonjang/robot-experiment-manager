@@ -104,3 +104,39 @@ export const seedInitialExperiments = async (userId, initialExperiments) => {
     return true
   })
 }
+
+// Update experiment status only if its current status has not changed.
+export const updateExperimentStatusIfCurrent = async (
+  userId,
+  experimentId,
+  expectedStatus,
+  nextStatus
+) => {
+  const documentRef = getExperimentsCollection(userId).doc(experimentId)
+
+  return await adminDb.runTransaction(async (transaction) => {
+    const document = await transaction.get(documentRef)
+
+    if (!document.exists) {
+      throw new Error('Experiment not found.')
+    }
+
+    const currentStatus = document.data().status
+
+    if (currentStatus !== expectedStatus) {
+      throw new Error(
+        'Experiment status has changed. Please refresh and try again.'
+      )
+    }
+
+    transaction.update(documentRef, {
+      status: nextStatus,
+    })
+
+    return {
+      id: document.id,
+      ...document.data(),
+      status: nextStatus,
+    }
+  })
+}

@@ -4,6 +4,7 @@ import {
   getExperiment,
   createExperiment,
   updateExperiment,
+  updateExperimentStatusIfCurrent,
   deleteExperiment,
   seedInitialExperiments,
 } from '../repositories/ExperimentRepository.js'
@@ -244,7 +245,10 @@ export const changeExperimentStatus = async (
     )
   }
 
-  return await updateExperiment(userId, experimentId, {
-    status: nextStatus,
-  })
+  return await updateExperimentStatusIfCurrent(
+    userId,
+    experimentId,
+    existing.status,
+    nextStatus
+  )
 }
