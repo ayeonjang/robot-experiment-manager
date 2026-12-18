@@ -2,6 +2,7 @@
 import express from 'express'
 import dotenv from 'dotenv'
 import authRoutes from './routes/authRoutes.js'
+import experimentRoutes from './routes/experimentRoutes.js'
 
 dotenv.config()
 
@@ -20,6 +21,9 @@ app.get('/api/health', (req, res) => {
 
 // Authentication API
 app.use('/api/auth', authRoutes)
+
+// Experiment API
+app.use('/api/experiments', experimentRoutes)
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`)
