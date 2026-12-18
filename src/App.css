@@ -303,6 +303,11 @@ td:first-child {
   color: #c58b21;
 }
 
+.pending {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
 .completed {
   background: #e4f8ef;
   color: #209b68;
