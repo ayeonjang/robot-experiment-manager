@@ -21,6 +21,8 @@ export const requireAuth = async (req, res, next) => {
 
     next()
   } catch (error) {
+    console.error('Authentication verification failed:', error)
+
     return res.status(401).json({
       error: 'Invalid or expired authentication token.',
     })
