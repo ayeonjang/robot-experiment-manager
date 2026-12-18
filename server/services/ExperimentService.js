@@ -9,7 +9,7 @@ import {
   seedInitialExperiments,
 } from '../repositories/ExperimentRepository.js'
 
-const validateExperiment = (data) => {
+export const validateExperiment = (data) => {
   // Check request data.
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Invalid experiment data.')
