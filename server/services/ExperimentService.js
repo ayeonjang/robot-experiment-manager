@@ -90,6 +90,7 @@ export const editExperiment = async (userId, experimentId, data) => {
     'accuracy',
     'executionTime',
     'resultNotes',
+    'status'
   ]
 
   const updates = {}

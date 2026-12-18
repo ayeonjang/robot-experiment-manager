@@ -549,23 +549,39 @@ function App() {
   }
 
 
-  // Update experiment status in Cloud Firestore.
+  
+  // Update experiment status through Express API.
   const handleStatusChange = async (id, nextStatus) => {
     if (!user) return
 
     setDataError('')
 
     try {
-      const experimentRef = doc(db, 'users', user.uid, 'experiments', id)
-      await updateDoc(experimentRef, { status: nextStatus })
+      const idToken = await user.getIdToken()
+
+      const response = await fetch(`/api/experiments/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to update experiment status.')
+      }
 
       setExperiments((prevExperiments) =>
         prevExperiments.map((experiment) =>
           experiment.id === id
-            ? { ...experiment, status: nextStatus }
+            ? data.experiment
             : experiment
         )
       )
+
       setToast({
         message: 'Experiment status updated successfully!',
         type: 'success',
@@ -573,10 +589,11 @@ function App() {
     } catch (error) {
       console.error('Failed to update experiment status:', error)
       setDataError(
-        '실험 상태를 변경하지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.'
+        '실험 상태를 변경하지 못했습니다. 서버 연결과 로그인 상태를 확인해 주세요.'
       )
     }
   }
+
 
   // Edit experiment
   const handleEditExperiment = (experiment) => {
