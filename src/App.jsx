@@ -623,7 +623,7 @@ function App() {
                     </span>
                     <select
                       aria-label={`${experiment.name} status`}
-                      value={experiment.status || 'In Progress'}
+                      value={experiment.status}
                       onChange={(event) =>
                         handleStatusChange(experiment.id, event.target.value)
                       }
@@ -637,9 +637,20 @@ function App() {
                         fontSize: '12px',
                       }}
                     >
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                      <option value="Failed">Failed</option>
+                      <option value={experiment.status}>
+                        {experiment.status}
+                      </option>
+
+                      {(experiment.status === 'Pending'
+                        ? ['In Progress', 'Cancelled']
+                        : experiment.status === 'In Progress'
+                          ? ['Completed', 'Failed']
+                          : []
+                      ).map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </td>
