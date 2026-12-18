@@ -9,35 +9,75 @@ import {
 } from '../repositories/ExperimentRepository.js'
 
 const validateExperiment = (data) => {
-  if (!data.name || !data.name.trim()) {
+  // Check request data.
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid experiment data.')
+  }
+
+  // Validate experiment name.
+  if (typeof data.name !== 'string' || !data.name.trim()) {
     throw new Error('Experiment name is required.')
   }
 
-  if (!data.robotType) {
-    throw new Error('Robot type is required.')
+  // Validate robot type.
+  const allowedRobotTypes = [
+    'Humanoid',
+    'Robot Arm',
+    'Mobile Robot',
+    'Other',
+  ]
+
+  if (!allowedRobotTypes.includes(data.robotType)) {
+    throw new Error('Invalid robot type.')
   }
 
-  if (!data.algorithm || !data.algorithm.trim()) {
+  // Validate algorithm.
+  if (typeof data.algorithm !== 'string' || !data.algorithm.trim()) {
     throw new Error('Algorithm is required.')
   }
 
+  // Validate accuracy.
   if (
     data.accuracy !== undefined &&
     data.accuracy !== null &&
-    (!Number.isFinite(data.accuracy) ||
+    (
+      typeof data.accuracy !== 'number' ||
+      !Number.isFinite(data.accuracy) ||
       data.accuracy < 0 ||
-      data.accuracy > 100)
+      data.accuracy > 100
+    )
   ) {
     throw new Error('Accuracy must be between 0 and 100.')
   }
 
+  // Validate execution time.
   if (
     data.executionTime !== undefined &&
     data.executionTime !== null &&
-    (!Number.isFinite(data.executionTime) ||
-      data.executionTime < 0)
+    (
+      typeof data.executionTime !== 'number' ||
+      !Number.isFinite(data.executionTime) ||
+      data.executionTime < 0
+    )
   ) {
     throw new Error('Execution time must be zero or greater.')
+  }
+
+  // Validate optional text fields.
+  const textFields = [
+    'description',
+    'parameters',
+    'resultNotes',
+  ]
+
+  for (const field of textFields) {
+    if (
+      data[field] !== undefined &&
+      data[field] !== null &&
+      typeof data[field] !== 'string'
+    ) {
+      throw new Error(`${field} must be a string.`)
+    }
   }
 }
 
