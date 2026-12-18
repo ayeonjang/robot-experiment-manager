@@ -213,6 +213,32 @@ export const removeExperiment = async (userId, experimentId) => {
   return true
 }
 
+export const validateStatusTransition = (
+  currentStatus,
+  nextStatus
+) => {
+  const allowedTransitions = {
+    Pending: ['In Progress', 'Cancelled'],
+    'In Progress': ['Completed', 'Failed'],
+    Completed: [],
+    Failed: [],
+    Cancelled: [],
+  }
+
+  const allowedStatuses = allowedTransitions[currentStatus]
+
+  if (!allowedStatuses) {
+    throw new Error('Current experiment status is invalid.')
+  }
+
+  if (!allowedStatuses.includes(nextStatus)) {
+    throw new Error(
+      `Cannot change experiment status from ${currentStatus} to ${nextStatus}.`
+    )
+  }
+
+  return true
+}
 
 export const changeExperimentStatus = async (
   userId,
@@ -225,25 +251,7 @@ export const changeExperimentStatus = async (
     throw new Error('Experiment not found.')
   }
 
-  const allowedTransitions = {
-    Pending: ['In Progress', 'Cancelled'],
-    'In Progress': ['Completed', 'Failed'],
-    Completed: [],
-    Failed: [],
-    Cancelled: [],
-  }
-
-  const allowedStatuses = allowedTransitions[existing.status]
-
-  if (!allowedStatuses) {
-    throw new Error('Current experiment status is invalid.')
-  }
-
-  if (!allowedStatuses.includes(nextStatus)) {
-    throw new Error(
-      `Cannot change experiment status from ${existing.status} to ${nextStatus}.`
-    )
-  }
+  validateStatusTransition(existing.status, nextStatus)
 
   return await updateExperimentStatusIfCurrent(
     userId,
