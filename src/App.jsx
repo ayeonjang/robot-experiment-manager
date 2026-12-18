@@ -505,7 +505,8 @@ function App() {
   }
 
 
-  // Delete an experiment from Cloud Firestore.
+  
+  // Delete an experiment through Express API.
   const handleDeleteExperiment = async (id) => {
     const confirmed = window.confirm(
       'Are you sure you want to delete this experiment?'
@@ -516,10 +517,25 @@ function App() {
     setDataError('')
 
     try {
-      await deleteDoc(doc(db, 'users', user.uid, 'experiments', id))
+      const idToken = await user.getIdToken()
+
+      const response = await fetch(`/api/experiments/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+        },
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to delete experiment.')
+      }
+
       setExperiments((prevExperiments) =>
         prevExperiments.filter((experiment) => experiment.id !== id)
       )
+
       setToast({
         message: 'Experiment deleted successfully!',
         type: 'success',
@@ -527,10 +543,11 @@ function App() {
     } catch (error) {
       console.error('Failed to delete experiment:', error)
       setDataError(
-        '실험 정보를 삭제하지 못했습니다. Firestore 보안 규칙을 확인해 주세요.'
+        '실험 정보를 삭제하지 못했습니다. 서버 연결과 로그인 상태를 확인해 주세요.'
       )
     }
   }
+
 
   // Update experiment status in Cloud Firestore.
   const handleStatusChange = async (id, nextStatus) => {
