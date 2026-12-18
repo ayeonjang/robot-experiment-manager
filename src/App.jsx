@@ -370,7 +370,8 @@ function App() {
     currentExperimentPage * experimentsPerPage
   )
 
-  // Register or update an experiment in Cloud Firestore.
+  
+  // Register or update an experiment through Express API.
   const handleExperimentSubmit = async (e) => {
     e.preventDefault()
     if (!user) return
@@ -407,11 +408,11 @@ function App() {
     }
 
     if (!experimentData.robotType) {
-    setDataErrorField('robotType')
-    setDataError('Robot Type을 선택해 주세요.')
-    setExperimentSaving(false)
-    return
-  }
+      setDataErrorField('robotType')
+      setDataError('Robot Type을 선택해 주세요.')
+      setExperimentSaving(false)
+      return
+    }
 
     if (!experimentData.algorithm) {
       setDataErrorField('algorithm')
@@ -444,40 +445,41 @@ function App() {
     }
 
     try {
-      const experimentsRef = collection(db, 'users', user.uid, 'experiments')
+      const idToken = await user.getIdToken()
+
+      const response = await fetch(
+        editingExperiment
+          ? `/api/experiments/${editingExperiment.id}`
+          : '/api/experiments',
+        {
+          method: editingExperiment ? 'PUT' : 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify(experimentData),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save experiment.')
+      }
+
+      const savedExperiment = data.experiment
 
       if (editingExperiment) {
-        const experimentRef = doc(
-          db,
-          'users',
-          user.uid,
-          'experiments',
-          editingExperiment.id
-        )
-
-        await updateDoc(experimentRef, experimentData)
-
         setExperiments((prevExperiments) =>
           prevExperiments.map((experiment) =>
             experiment.id === editingExperiment.id
-              ? { ...experiment, ...experimentData }
+              ? savedExperiment
               : experiment
           )
         )
       } else {
-
-        const now = new Date()
-
-        const newExperiment = {
-          ...experimentData,
-          status: 'In Progress',
-          date: `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
-        }
-
-        const documentRef = await addDoc(experimentsRef, newExperiment)
-
         setExperiments((prevExperiments) => [
-          { id: documentRef.id, ...newExperiment },
+          savedExperiment,
           ...prevExperiments,
         ])
       }
@@ -495,12 +497,13 @@ function App() {
     } catch (error) {
       console.error('Failed to save experiment:', error)
       setDataError(
-        '실험 정보를 저장하지 못했습니다. Firestore 보안 규칙을 확인해 주세요.'
+        '실험 정보를 저장하지 못했습니다. 서버 연결과 로그인 상태를 확인해 주세요.'
       )
     } finally {
       setExperimentSaving(false)
     }
   }
+
 
   // Delete an experiment from Cloud Firestore.
   const handleDeleteExperiment = async (id) => {
