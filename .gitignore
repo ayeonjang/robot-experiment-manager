@@ -29,3 +29,7 @@ dist-ssr
 !.env.example
 serviceAccountKey.json
 *-service-account*.json
+
+# Playwright test results
+/test-results/
+/playwright-report/
