@@ -7,6 +7,7 @@ import {
   registerExperiment,
   editExperiment,
   removeExperiment,
+  changeExperimentStatus,
 } from '../services/ExperimentService.js'
 
 const router = express.Router()
@@ -59,6 +60,22 @@ router.put('/:id', async (req, res) => {
       req.user.uid,
       req.params.id,
       req.body
+    )
+
+    res.status(200).json({ experiment })
+  } catch (error) {
+    const status = error.message === 'Experiment not found.' ? 404 : 400
+    res.status(status).json({ error: error.message })
+  }
+})
+
+// PATCH /api/experiments/:id/status
+router.patch('/:id/status', async (req, res) => {
+  try {
+    const experiment = await changeExperimentStatus(
+      req.user.uid,
+      req.params.id,
+      req.body.status
     )
 
     res.status(200).json({ experiment })

@@ -517,8 +517,8 @@ function App() {
     try {
       const idToken = await user.getIdToken()
 
-      const response = await fetch(`/api/experiments/${id}`, {
-        method: 'PUT',
+      const response = await fetch(`/api/experiments/${id}/status`, {
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
@@ -610,11 +610,13 @@ function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span
                       className={`badge ${
-                        experiment.status === 'Completed'
-                          ? 'completed'
-                          : experiment.status === 'Failed'
-                            ? 'failed'
-                            : 'progress'
+                        experiment.status === 'Pending'
+                          ? 'pending'
+                          : experiment.status === 'Completed'
+                            ? 'completed'
+                            : experiment.status === 'Failed'
+                              ? 'failed'
+                              : 'progress'
                       }`}
                     >
                       {experiment.status}

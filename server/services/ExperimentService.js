@@ -86,6 +86,7 @@ export const findUserExperiment = async (userId, experimentId) => {
   return await getExperiment(userId, experimentId)
 }
 
+
 export const registerExperiment = async (userId, data) => {
   validateExperiment(data)
 
@@ -100,18 +101,25 @@ export const registerExperiment = async (userId, data) => {
     accuracy: data.accuracy ?? null,
     executionTime: data.executionTime ?? null,
     resultNotes: data.resultNotes?.trim() ?? '',
-    status: 'In Progress',
+    status: 'Pending',
     date: data.date || now.toLocaleString('sv-SE').replace(' ', ' '),
   }
 
   return await createExperiment(userId, experimentData)
 }
 
+
+
 export const editExperiment = async (userId, experimentId, data) => {
   const existing = await getExperiment(userId, experimentId)
 
   if (!existing) {
     throw new Error('Experiment not found.')
+  }
+
+  // Status changes must use the dedicated status service.
+  if (Object.hasOwn(data, 'status')) {
+    throw new Error('Experiment status must be changed through the status API.')
   }
 
   validateExperiment({
@@ -128,7 +136,6 @@ export const editExperiment = async (userId, experimentId, data) => {
     'accuracy',
     'executionTime',
     'resultNotes',
-    'status'
   ]
 
   const updates = {}
@@ -147,8 +154,13 @@ export const editExperiment = async (userId, experimentId, data) => {
     updates.algorithm = updates.algorithm.trim()
   }
 
+  if (Object.keys(updates).length === 0) {
+    throw new Error('No valid fields provided for update.')
+  }
+
   return await updateExperiment(userId, experimentId, updates)
 }
+
 
 export const removeExperiment = async (userId, experimentId) => {
   const deleted = await deleteExperiment(userId, experimentId)
@@ -158,4 +170,41 @@ export const removeExperiment = async (userId, experimentId) => {
   }
 
   return true
+}
+
+
+export const changeExperimentStatus = async (
+  userId,
+  experimentId,
+  nextStatus
+) => {
+  const existing = await getExperiment(userId, experimentId)
+
+  if (!existing) {
+    throw new Error('Experiment not found.')
+  }
+
+  const allowedTransitions = {
+    Pending: ['In Progress', 'Cancelled'],
+    'In Progress': ['Completed', 'Failed'],
+    Completed: [],
+    Failed: [],
+    Cancelled: [],
+  }
+
+  const allowedStatuses = allowedTransitions[existing.status]
+
+  if (!allowedStatuses) {
+    throw new Error('Current experiment status is invalid.')
+  }
+
+  if (!allowedStatuses.includes(nextStatus)) {
+    throw new Error(
+      `Cannot change experiment status from ${existing.status} to ${nextStatus}.`
+    )
+  }
+
+  return await updateExperiment(userId, experimentId, {
+    status: nextStatus,
+  })
 }
